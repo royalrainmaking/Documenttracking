@@ -183,10 +183,23 @@
                 display: none !important;
             }
         }
+        /* ลายน้ำ: จัดทำโดยกลุ่มวิศวกรรม */
+        .watermark-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 9999;
+            background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27380%27%20height%3D%27240%27%3E%3Ctext%20x%3D%27190%27%20y%3D%27120%27%20text-anchor%3D%27middle%27%20dominant-baseline%3D%27middle%27%20transform%3D%27rotate%28-30%20190%20120%29%27%20font-family%3D%27Sarabun%2C%20Tahoma%2C%20sans-serif%27%20font-size%3D%2722%27%20font-weight%3D%27bold%27%20fill%3D%27rgba%280%2C0%2C0%2C0.08%29%27%3E%E0%B8%88%E0%B8%B1%E0%B8%94%E0%B8%97%E0%B8%B3%E0%B9%82%E0%B8%94%E0%B8%A2%E0%B8%81%E0%B8%A5%E0%B8%B8%E0%B9%88%E0%B8%A1%E0%B8%A7%E0%B8%B4%E0%B8%A8%E0%B8%A7%E0%B8%81%E0%B8%A3%E0%B8%A3%E0%B8%A1%3C%2Ftext%3E%3C%2Fsvg%3E");
+            background-repeat: repeat;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+            user-select: none;
+        }
     </style>
 </head>
 
 <body>
+    <div class="watermark-overlay" aria-hidden="true"></div>
 
     <nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4">
         <div class="container-fluid">
@@ -1393,6 +1406,7 @@
                     .footer-row { background-color: #f8f9fa; font-weight: bold; }
                     .category-row { background-color: #e9ecef; font-weight: bold; font-size: 10px; }
                     @media print { body { padding: 0; } .summary-box { border: 1px solid #000; } }
+                    .watermark-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 9999; background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27380%27%20height%3D%27240%27%3E%3Ctext%20x%3D%27190%27%20y%3D%27120%27%20text-anchor%3D%27middle%27%20dominant-baseline%3D%27middle%27%20transform%3D%27rotate%28-30%20190%20120%29%27%20font-family%3D%27Sarabun%2C%20Tahoma%2C%20sans-serif%27%20font-size%3D%2722%27%20font-weight%3D%27bold%27%20fill%3D%27rgba%280%2C0%2C0%2C0.08%29%27%3E%E0%B8%88%E0%B8%B1%E0%B8%94%E0%B8%97%E0%B8%B3%E0%B9%82%E0%B8%94%E0%B8%A2%E0%B8%81%E0%B8%A5%E0%B8%B8%E0%B9%88%E0%B8%A1%E0%B8%A7%E0%B8%B4%E0%B8%A8%E0%B8%A7%E0%B8%81%E0%B8%A3%E0%B8%A3%E0%B8%A1%3C%2Ftext%3E%3C%2Fsvg%3E"); background-repeat: repeat; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
                 </style>
             `;
 
@@ -1430,6 +1444,7 @@
                     ${printStyle}
                 </head>
                 <body>
+                    <div class="watermark-overlay"></div>
                     <div class="header">
                         <h2>ระบบติดตามเอกสาร - ${planMetaFor(currentPlan).fullName}</h2>
                         <span style="font-size: 10px;">วันที่พิมพ์: ${today}</span>
