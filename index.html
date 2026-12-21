@@ -494,6 +494,8 @@
                 </div>
             </div>
 
+            <div id="trackingWarning" class="alert alert-danger d-none" role="alert"></div>
+
             <div id="loading" class="loading-spinner">
                 <div class="spinner-border text-primary" role="status">
                     <span class="visually-hidden">Loading...</span>
@@ -584,8 +586,8 @@
         // อ่านข้อมูลเอกสาร (ตัวเอกสาร/วงเงิน/ผู้เบิก ฯลฯ) ตรงจาก Google Sheet ของ finance2
         const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/1WCXrR9h7sMig6uebRcxJHL6A1EGVBPj6zeObixkuxDU/export?format=csv&gid=1567872987';
 
-        // อ่านสถานะติดตาม (step/location/notes/lastModified) จากชีทฐานข้อมูลแยกต่างหาก (ไม่ใช่ชีทของ finance2)
-        const TRACKING_CSV_URL = 'https://docs.google.com/spreadsheets/d/1D5dWOAwSQxgeV6Bm6L4YxO12RJv7QNrHUgbN8Erttco/export?format=csv&gid=0';
+        // สถานะติดตาม (step/location/notes/lastModified) อยู่ในชีท "ติดตามเอกสาร 70" (แยกจากชีทของ finance2)
+        // ทั้งอ่านและเขียนผ่าน Apps Script ด้านล่าง (อ่านด้วย GET ?action=tracking) ชีทจึงไม่ต้องเปิดแชร์สาธารณะ
 
         // Apps Script ที่ผูกกับชีทฐานข้อมูลด้านบน (ใช้ไฟล์ "google app script.gs" ในโฟลเดอร์นี้ deploy ได้เลย)
         // !!! ต้องนำ URL ที่ได้จากการ Deploy มาใส่แทนตรงนี้ ก่อนจะบันทึกสถานะได้ !!!
@@ -768,36 +770,58 @@
             renderTable();
         }
 
-        // อ่านสถานะติดตามจากชีทฐานข้อมูลแยก แล้ว overlay ทับ allEntries (จับคู่ด้วย id ซึ่งไม่ซ้ำกันทั้งชีท)
+        function showTrackingWarning(message) {
+            const el = document.getElementById('trackingWarning');
+            if (!el) return;
+            if (message) {
+                el.textContent = message;
+                el.classList.remove('d-none');
+            } else {
+                el.textContent = '';
+                el.classList.add('d-none');
+            }
+        }
+
+        // อ่านสถานะติดตามทั้งหมดผ่าน Apps Script (doGet?action=tracking) คืนค่าเป็น { id: {step, location, notes, lastModified} }
+        // ถ้าอ่านไม่ได้จะ throw เพื่อให้ผู้เรียกแจ้งเตือนบนหน้าจอ (เดิมล้มเหลวเงียบ ทำให้ดูเหมือนบันทึกไม่ลง)
+        async function loadTrackingMap() {
+            const response = await fetch(`${TRACKING_APPS_SCRIPT_URL}?action=tracking&t=${Date.now()}`);
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const text = await response.text();
+            let json;
+            try {
+                json = JSON.parse(text);
+            } catch (e) {
+                throw new Error('Apps Script ไม่ได้ส่งข้อมูล JSON กลับมา (อาจยังไม่ได้ Deploy เวอร์ชันใหม่)');
+            }
+            if (!json || !json.ok || !Array.isArray(json.rows)) throw new Error('รูปแบบข้อมูลไม่ถูกต้อง');
+
+            const trackingById = {};
+            json.rows.forEach(row => {
+                const id = (row.id || '').toString().trim();
+                if (!id) return;
+                trackingById[id] = {
+                    step: (row.step || '').toString().trim(),
+                    location: (row.location || '').toString().trim(),
+                    notes: (row.notes || '').toString().trim(),
+                    lastModified: (row.lastModified || '').toString().trim()
+                };
+            });
+            return trackingById;
+        }
+
+        // overlay สถานะติดตามทับ allEntries (จับคู่ด้วย id ซึ่งไม่ซ้ำกันทั้งชีท)
         async function overlayTrackingStatus() {
             try {
-                const response = await fetch(`${TRACKING_CSV_URL}&t=${Date.now()}`);
-                if (!response.ok) return;
-                const csvText = await response.text();
-                const parsed = Papa.parse(csvText, {
-                    header: true,
-                    skipEmptyLines: true,
-                    transformHeader: h => h.trim()
-                });
-
-                const trackingById = {};
-                parsed.data.forEach(row => {
-                    const id = (row.id || '').toString().trim();
-                    if (!id) return;
-                    trackingById[id] = {
-                        step: (row.step || '').toString().trim(),
-                        location: (row.location || '').toString().trim(),
-                        notes: (row.notes || '').toString().trim(),
-                        lastModified: (row.lastModified || '').toString().trim()
-                    };
-                });
-
+                const trackingById = await loadTrackingMap();
                 allEntries.forEach(item => {
                     const t = trackingById[String(item.id)];
                     if (t) item.docTracking = t;
                 });
+                showTrackingWarning('');
             } catch (error) {
-                console.warn('ไม่สามารถโหลดสถานะติดตามได้:', error);
+                console.error('ไม่สามารถโหลดสถานะติดตามได้:', error);
+                showTrackingWarning('โหลดสถานะติดตามเอกสารไม่สำเร็จ (' + error.message + ') — คอลัมน์สถานะที่เห็นอาจว่างหรือไม่เป็นปัจจุบัน ข้อมูลที่บันทึกไว้ยังอยู่ในชีท กรุณากด "รีเฟรชข้อมูล" อีกครั้ง หรือแจ้งผู้ดูแลระบบ');
             }
         }
 
@@ -2035,8 +2059,24 @@
                 const docTracking = { step, location, notes, lastModified };
                 const entryForPlan = allEntries.find(e => String(e.id) === id);
                 const planId = entryForPlan ? entryForPlan.plan : '';
-                // mode:'no-cors' ทำให้อ่านผลลัพธ์จริงไม่ได้ - ถือว่าสำเร็จถ้าไม่ throw แล้วอัปเดตข้อมูลในหน้าเว็บทันที (optimistic update)
+                // mode:'no-cors' ทำให้อ่านผลลัพธ์ของ POST ไม่ได้ จึงอ่านชีทกลับมาตรวจอีกรอบว่าบันทึกลงจริง
                 await postTracking(planId, id, docTracking);
+
+                let verified = false;
+                let verifyError = '';
+                for (let attempt = 0; attempt < 3 && !verified; attempt++) {
+                    if (attempt > 0) await new Promise(r => setTimeout(r, 1500));
+                    try {
+                        const saved = (await loadTrackingMap())[String(id)];
+                        verified = !!saved && saved.step === (step || '').trim() && saved.notes === (notes || '').trim();
+                    } catch (e) {
+                        verifyError = e.message;
+                    }
+                }
+                if (!verified) {
+                    alert('ส่งข้อมูลแล้ว แต่ตรวจไม่พบรายการนี้ในชีท' + (verifyError ? ' (' + verifyError + ')' : '') +
+                        '\nกรุณากด "รีเฟรชข้อมูล" เพื่อตรวจสอบ ถ้ายังไม่มี ให้บันทึกใหม่อีกครั้ง');
+                }
 
                 const entry = allEntries.find(e => String(e.id) === id);
                 if (entry) entry.docTracking = docTracking;
